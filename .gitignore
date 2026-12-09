@@ -4,3 +4,29 @@ __pycache__/
 .ipynb_checkpoints/
 base_pilotnet.onnx
 base_pilotnet_dr.onnx
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Training outputs
+outputs/
+*.npz
+*.pt
+*.pth
+
+# Answer notebooks
+*answer*
+*solution*
+*정답*
+
+# IDE
+.vscode/
+
+# System
+.DS_Store
+Thumbs.db
