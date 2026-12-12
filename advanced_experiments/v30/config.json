@@ -1,0 +1,16 @@
+{
+  "seed": 300031,
+  "steps": 6000,
+  "batch": 128,
+  "lr": 0.0009,
+  "bc": 0.5,
+  "head": {
+    "gain": 8.0,
+    "lead": 0.28,
+    "brake": 0.14,
+    "feed": 0.6
+  },
+  "device": "NVIDIA GeForce RTX 3060 Ti",
+  "precision": true,
+  "encoder": "v28"
+}

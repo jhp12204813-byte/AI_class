@@ -1,0 +1,9 @@
+{
+  "seed": 280031,
+  "steps": 4500,
+  "batch": 128,
+  "lr": 0.002,
+  "bc": 0.15,
+  "head": {},
+  "device": "NVIDIA GeForce RTX 3060 Ti"
+}

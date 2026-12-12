@@ -1,0 +1,35 @@
+{
+  "device": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+  "providers": [
+    "CPUExecutionProvider"
+  ],
+  "threads": 1,
+  "image": [
+    "batch",
+    3,
+    66,
+    200
+  ],
+  "steer": [
+    "batch",
+    1
+  ],
+  "normalization": "tt.preprocess RGB float32 /255",
+  "warmup": 20,
+  "timed_runs": 300,
+  "1": {
+    "max_abs_error": 2.205371856689453e-06,
+    "min": -1.0,
+    "max": 1.0,
+    "p99_ms": 2.4672115093562725,
+    "p50_ms": 1.2589244870468974
+  },
+  "8": {
+    "max_abs_error": 2.205371856689453e-06,
+    "min": -1.0,
+    "max": 1.0,
+    "p99_ms": 13.440197356394485,
+    "p50_ms": 9.892286965623498
+  },
+  "preprocess_included_p99_ms": 1.9688868103548836
+}

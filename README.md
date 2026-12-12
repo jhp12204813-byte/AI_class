@@ -144,3 +144,11 @@ DAgger 3회차에서는 L2 성능이 향상되었으나 L4 성능이 크게 하�
 | week14/improvement_curve.png | 정책 개선 곡선 |
 | week14/my_policy_best.onnx | 최종 배포 모델 |
 | week14/self_eval.json | 최종 자가 평가 및 배포 검사 |
+
+## 14. 제출 이후 심화 연구 · v30
+
+기존 14주차 제출 모델은 **v9_ppo_15360**이며 위 제출 기록과 `week14/` 파일을 그대로 보존했다. 후속 연구에서는 영상 한 장을 입력으로 복구 조향과 미세 조향을 결합했다. 동일 조건으로 다시 평가한 결과, L1~L4 평균은 86.01점에서 **91.28점**으로, L5는 71.41점에서 **87.51점**으로 올랐다. 후속 연구의 평균은 반올림 전 원자료로 계산했다.
+
+기존 v9는 교수님 제공 가중치를 미세조정한 6주차 모델에서 이어진 비교 모델이다. v30은 무작위 초기화한 v28에서 출발했고, 교수님 사전 학습 가중치와 v9를 학습에 사용하지 않았다. OpenAI Codex를 활용해 실험 설계, 코드 작성, GPU 학습 실행, ONNX 변환, 평가와 검증을 자동화했다.
+
+[심화 연구 및 재현 방법](advanced_experiments/) · [최종 보고서](advanced_experiments/final_report.md) · [v1~v30 연구 기록](advanced_experiments/research_log.md) · [v30 ONNX](advanced_experiments/best_model.onnx)
