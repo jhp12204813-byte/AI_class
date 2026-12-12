@@ -84,4 +84,3 @@ PYTHONPATH=/path/to/tinytrack_directory python advanced_experiments/evaluate.py 
 - [실험 이력](week14/experiments.csv)은 탐색·진단·별도 검증·확정을 구분한다. 과거 실험의 로컬 경로는 실행 당시 기록이다. 빈칸은 미기록 또는 해당 없음이며 v25·v26은 완료 자료가 없어 점수를 넣지 않았다. 최종 선정 행은 확정 결과를 재사용한다.
 - [연구 기록](advanced_experiments/research_log.md)과 [시드별 결과](advanced_experiments/evaluation_results.csv)에 실패 사례와 선정 근거가 있다. 그래프에는 확정 평가만 사용했다. 이전 실험은 보관된 정밀도에 따라 소수 첫째 자리 점수로 집계했고, v9는 재평가 원자료를 사용했다.
 - **가중치 출처** — 이전 v9는 교수님 제공 가중치를 미세조정한 6주차 정책에서 7주차와 14주차 DAgger 및 PPO로 이어졌다. v30의 두 분기는 무작위 초기화로 학습한 v28에서 출발했다. 교수님 가중치, v9 가중치, v9 예측값을 이용한 지식 증류나 의사 라벨을 사용하지 않았다.
-- **AI 활용** — OpenAI Codex를 활용해 실험 설계, 코드 작성, GPU 학습 실행, ONNX 변환 및 결과 검증을 자동화했다.
