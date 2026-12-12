@@ -1,156 +1,87 @@
-# Week 14. 자율주행 정책 개선
+# Week 14 · TinyTrack 자율주행 조향 정책
 
-## 1. 프로젝트 목표
+**최종 모델은 v30이다.** 카메라 영상 한 장으로 큰 외란에서 복귀하는 조향과 중심선 근처에서 오차를 줄이는 조향을 결합한다. 같은 조건으로 재평가한 이전 제출 모델 v9에 비해 L1~L4 평균은 **86.01 → 91.28점**, L5는 **71.41 → 87.51점**으로 올랐다.
 
-TinyTrack 환경에서 PilotNet 기반 자율주행 정책의 취약점을 분석하고, 모방학습 및 강화학습을 통해 외란 복구 능력, 고속 주행 성능, 극한 환경 대응 능력을 개선한다.
+[최종 ONNX](week14/my_policy_best.onnx) · [자가 평가](week14/self_eval.json) · [실행 노트북](week14/improve.ipynb) · [학습 코드](advanced_experiments/train.py) · [상세 보고서](advanced_experiments/final_report.md)
 
-## 2. 개발 환경
+## 확정 평가
 
-- GPU: NVIDIA GeForce RTX 3060 Ti 8GB
-- Python: 3.10.12
-- PyTorch: 2.7.1+cu128
-- TinyTrack: 0.3.1
-- IDE: VSCode / Jupyter Notebook
-- Deployment: ONNX FP32
+| 레벨 | v9 이전 제출 | v30 최종 | 차이 | v30 도로 이탈률 |
+|---|---:|---:|---:|---:|
+| L1 기본 | 89.42 | 92.76 | +3.35 | 0% |
+| L2 강한 외란 | 83.67 | 88.32 | +4.64 | 0% |
+| L3 저조도·노이즈 | 86.12 | 92.64 | +6.52 | 0% |
+| L4 고속 | 84.81 | 91.40 | +6.59 | 0% |
+| L5 보너스 | 71.41 | 87.51 | +16.10 | 3.33% |
+| **L1~L4 평균** | **86.01** | **91.28** | **+5.28** | |
+| L1~L5 평균 | 83.09 | 90.53 | +7.44 | |
 
-## 3. 정책 개선 과정
+원본 TinyTrack 0.3.1의 `tt.evaluate`와 `tt.level_eval_kwargs`를 사용했다. 각 레벨에서 공개 트랙 A·B·C와 랜덤 트랙 101·202, 스타일 시드 7, 시작 시드 0·1·2, 시드별 2개 에피소드, 최대 1,500스텝으로 비교했다. [15개 레벨·시드 조합](week14/final_paired_comparison.csv)에서 모두 v30의 점수가 높았다. TinyTrack은 시작 시드에 에피소드 번호를 더하므로 인접한 시드의 일부 주행이 겹친다. 평균과 차이는 반올림 전 값으로 계산했다. 정규 레벨의 단순 평균은 연구용 지표다.
 
-- v_start: 기존 Week 13 정책 평가
-- v1~v3: DAgger 기반 외란 복구 능력 개선
-- v4: 속도 랜덤화
-- v5~v6: 복합 환경 DAgger 및 저학습률 미세조정
-- v7: 선형 조향 Gain 조정
-- v8: 비선형 조향 Gain 조정
-- v9~v10: PPO 강화학습
-- v11: 가중치 보간
-- v12: 시각적 일반화 성능 분석
-- v13: Domain Distillation
+![이전 제출본 v9부터 최종 v30까지 정규 레벨 평균과 L5 확정 점수 변화](week14/improvement_curve.png)
 
-최종 선정 모델: **v9_ppo_15360**
+v29는 복구 제어식을 바꿔 정규 레벨 평균 90.39점을 얻었지만 L5에서 27.10점에 머물렀다. 미세 조향 분기를 추가한 v30에서는 L5 이탈률이 이전 제출본 v9의 33.33%에서 3.33%로 줄었다. 시드 2의 C 트랙에서 한 바퀴를 완주한 뒤 한 번 이탈했다. 별도 검증 트랙 두 개에서 L1~L4 평균은 91.69점이었다. 같은 검증 조건으로 여러 후보를 비교했으므로 새로운 환경에서의 성능을 보장하지 않는다.
 
-## 4. 평가 프로토콜
+## 모델 구조
 
-- 공개 트랙: A, B, C
-- 랜덤 트랙 시드: 101, 202
-- 스타일 시드: 7
-- 탐색 평가: Seed 0, Episode 1
-- 확정 평가: Seed 0/1/2, Episode 2
-- 환경 설정: tt.level_eval_kwargs
+[두 CNN](advanced_experiments/policy.py)은 각각 합성곱 다섯 층과 전결합층을 통해 횡위치 d, 방향 오차 ψ, 곡률 κ를 추정한다. 각 분기가 추정한 값으로 조향을 계산한다. 속도, 실제 차량 상태, 트랙 이름과 평가 시드는 모델에 입력하지 않는다.
 
-## 5. 최종 성능
+| 구성 | 동작 |
+|---|---|
+| 영상 인코더 | 채널 24·36·48·64·64, BatchNorm과 SiLU, 전결합층 1,152 → 128 → 3 |
+| 복구 분기 | 큰 오차에서 v28 인코더와 v29 제어식으로 중심선을 향해 조향 |
+| 미세 조향 분기 | 작은 오차에 특화한 별도의 인코더와 조향식으로 진동 완화 |
+| 출력 결합 | 복구 분기 추정치로 `r = max(abs(d), 0.5 × abs(ψ))` 계산. r이 0.05 이하면 미세 조향만, 0.095 이상이면 복구 조향만 사용하고 사이에서는 선형 혼합 |
 
-| Level | 시작 정책 | 최종 정책 | 변화 |
-|---|---:|---:|---:|
-| L1 | 88.5 | 89.4 | +0.9 |
-| L2 | 63.7 | 83.7 | +20.0 |
-| L3 | 86.4 | 86.1 | -0.3 |
-| L4 | 15.0 | 84.8 | +69.8 |
-| L5 | 23.6 | 71.4 | +47.8 |
-| L1~L4 평균 | 63.40 | 86.00 | +22.60 |
-| L1~L5 평균 | 55.44 | 83.08 | +27.64 |
+## 데이터와 학습
 
-동일한 확정 평가 프로토콜을 기준으로 비교하였다. 평균 점수는 레벨별 점수의 단순 산술평균이다.
+GPU에서 임의의 주행 상태를 생성해 차선과 노면을 투영했다. 색, 밝기, 노이즈, 그림자, 차선 폭과 차선 누락을 바꿨다. 평가 트랙이나 평가 스타일 시드로 학습 데이터를 생성하지 않았다. 합성 상태와 이를 제어식에 넣어 계산한 조향이 학습 정답이다.
 
-## 6. 주요 확정 평가 결과
-
-| Version | L1 | L2 | L3 | L4 | L5 |
-|---|---:|---:|---:|---:|---:|
-| v_start | 88.5 | 63.7 | 86.4 | 15.0 | 23.6 |
-| v2_dagger | 89.0 | 80.4 | 87.3 | 83.8 | 53.6 |
-| v7_gain105 | 89.1 | 83.7 | 87.4 | 83.8 | 54.7 |
-| v8_nonlinear15 | 89.2 | 83.8 | 87.6 | 83.8 | 54.7 |
-| v9_ppo_15360 | 89.4 | 83.7 | 86.1 | 84.8 | 71.4 |
-| v10_ppo_15360 | 89.1 | 83.5 | 86.8 | 72.6 | 54.0 |
-
-v9 정책은 v8 정책의 L1~L4 평균 성능을 거의 유지하면서 L5 성능을 16.7점 개선하여 최종 정책으로 선정하였다.
-
-## 7. PPO 학습 설정
-
-| Parameter | Value |
-|---|---:|
-| Training Seed | 109 |
-| Number of Environments | 10 |
-| Rollout Length | 64 |
-| Mini Batch Size | 128 |
-| PPO Epochs | 2 |
-| Gamma | 0.99 |
-| GAE Lambda | 0.95 |
-| PPO Clip | 0.2 |
-| Actor Learning Rate | 5e-5 |
-| Critic Learning Rate | 3e-4 |
-| BC Coefficient | 0.5 |
-| Critic Warmup | 8 iterations |
-| Total Steps | 24320 |
-| Selected Checkpoint | 15360 |
-
-## 8. Paired Comparison
-
-| Level | 비교 정책 | Seed 0 | Seed 1 | Seed 2 | 평균 변화 |
+| 단계 | 학습 대상 | 시드 | 배치 × 스텝 | 최대 학습률 | 조향 손실 계수 |
 |---|---|---:|---:|---:|---:|
-| L2 | v_start → v9 | +28.33 | +13.86 | +17.80 | +20.00 |
-| L4 | v_start → v9 | +67.84 | +75.79 | +65.73 | +69.79 |
-| L5 | v8 → v9 | +24.65 | +9.54 | +15.96 | +16.72 |
+| v28 | 무작위 초기화한 복구 CNN | 280031 | 128 × 4,500 | 0.002 | 0.15 |
+| v29 | 가중치 고정, 제어식만 변경 | — | — | — | — |
+| v30 | v28로 초기화한 미세 조향 CNN | 300031 | 128 × 6,000 | 0.0009 | 0.5 |
 
-세 비교 항목에서 모든 평가 시드의 성능 향상을 확인하였다.
+RTX 3060 Ti 8GB와 PyTorch 2.7.1+cu128에서 AdamW와 OneCycleLR을 사용했다. 기하 추정과 조향에 각각 Smooth L1 손실을 적용했다. v30은 복구 분기를 고정하고 횡오차 ±0.106m와 방향 오차 ±0.212rad 안에서 미세 조향 분기를 학습했다. 전체 학습을 다시 실행하지 않고 저장된 모델의 확정 평가를 재현했다.
 
-## 9. Improvement Curve
+## 배포 검증
 
-![Improvement Curve](week14/improvement_curve.png)
-
-개선 곡선은 각 버전의 마지막 평가 기록을 사용하였다. 탐색 평가와 확정 평가가 혼재하므로 최종 정책 선정은 동일 프로토콜의 확정 평가 결과를 기준으로 하였다.
-
-## 10. Deployment Check
-
-| Item | Result |
+| 항목 | v30 결과 |
 |---|---|
-| Input Name | image |
-| Input Shape | (N, 3, 66, 200) |
-| Output Name | steer |
-| Output Shape | (N, 1) |
-| Dynamic Batch | PASS |
-| Finite Check | PASS |
-| Range Check | PASS |
-| Model Size | 989 KB |
-| Latency Budget | 33 ms |
-| Deployment | PASS |
+| 형식 | ONNX FP32, opset 17, 동적 배치 |
+| 파라미터 및 파일 크기 | 559,110개 · 2,248,808바이트 |
+| 입력 | `image` · float32 N×3×66×200 · RGB 픽셀값을 255로 나눔 |
+| 출력 | `steer` · float32 N×1 · [−1, 1] |
+| PyTorch와 ONNX | 배치 1·8 모두 통과, 최초 합성 영상 검사에서 최대 절대 오차 2.21×10⁻⁶ 이하 |
+| 전처리 포함 p99 | 단일 영상 **1.969ms** · 33ms 이내 |
+| ONNX 세션 p99 | 최초 배포 검사에서 배치 1은 2.467ms, 배치 8은 13.440ms |
 
-실제 p99 추론 지연시간은 self_eval.json에 기록하였다.
+Intel Core i7-10700K에서 ONNX Runtime CPUExecutionProvider, 스레드 1로 20회 예열 후 300회씩 측정했다. 각 지연시간은 별도 실행의 백분위수다. [최초 측정](advanced_experiments/v30/deployment.json)과 [비교용 재측정](advanced_experiments/final_report.md)은 입력과 시점이 달랐다. Jetson이나 실제 차량에서 검증하지 않았다.
 
-## 11. 실패 실험 및 한계
+제출 ONNX의 SHA-256은 `81f19972f7ef17a1eaf150e4516770e45a406c876940b3b470eb91cca36bc09e`이다.
 
-DAgger 3회차에서는 L2 성능이 향상되었으나 L4 성능이 크게 하락하여 2회차 정책으로 복귀하였다.
+## 실행과 재현
 
-속도 랜덤화, 복합 환경 DAgger, 저학습률 미세조정, 가중치 보간 및 Domain Distillation에서도 일부 레벨의 성능 하락이 확인되었다. 실패한 실험 결과는 experiments.csv에 보존하였다.
+저장소 루트의 Python 3.10 환경에서 다음 명령으로 모델과 파일을 검증한다. [노트북](week14/improve.ipynb)의 코드 셀은 학습을 시작하거나 제출 파일을 덮어쓰지 않는다.
 
-추가 일반화 실험에서는 새로운 스타일에 대한 성능 저하가 관찰되었다. 따라서 시각적 분포 변화에 대한 강건성 확보가 향후 개선 과제로 남아 있다.
+```bash
+python -m pip install -r advanced_experiments/requirements.txt
+(cd advanced_experiments && sha256sum -c SHA256SUMS)
+python advanced_experiments/verify.py
+```
 
-일부 실험은 복합적인 변경을 포함하므로 개별 요소의 독립적인 효과로 단정하지 않는다.
+확정 평가에는 별도로 사용 권한을 확보한 TinyTrack 0.3.1이 필요하다. 아래 경로를 `tinytrack.py`가 있는 디렉터리로 바꾼다.
 
-## 12. 실행 순서
+```bash
+PYTHONPATH=/path/to/tinytrack_directory python advanced_experiments/evaluate.py --workers 4
+```
 
-1. 프로젝트 루트에서 Python 가상환경을 활성화하고 TinyTrack 및 필요한 라이브러리를 준비한다.
-2. Week 7의 my_policy_v2.pt, my_dataset_v2.npz와 Week 13의 my_policy_w13.onnx를 기존 outputs 경로에 준비한다.
-3. 프로젝트 루트를 작업 디렉터리로 유지하고 week14/improve.ipynb를 순서대로 실행한다.
+평가기는 현재 제출 경로의 v30과 [이전 제출 커밋 a9a64a6](https://github.com/jhp12204813-byte/AI_class/tree/a9a64a608be323057035d12ed4b9a3310db0739e/week14)의 v9를 읽는다. Git 이력이 없는 환경에서는 `--v30-only`를 추가하거나 기존 v9 파일을 `--baseline`으로 지정한다. [학습 재현 절차](advanced_experiments/README.md)에는 새 출력 경로와 CUDA 환경이 필요하다.
 
-전체 학습을 재실행하기 전에 기존 outputs 폴더를 백업해야 한다. 학습 데이터와 중간 산출물은 제출 파일에서 제외하였으며, 새로운 환경에서의 전체 재실행 검증은 수행하지 않았다.
+## 기록과 출처
 
-## 13. 제출 파일
-
-| File | Description |
-|---|---|
-| week14/improve.ipynb | 정책 개선 실험 노트북 |
-| week14/experiments.csv | 전체 실험 기록 |
-| week14/final_paired_comparison.csv | 짝지은 비교 결과 |
-| week14/improvement_curve.png | 정책 개선 곡선 |
-| week14/my_policy_best.onnx | 최종 배포 모델 |
-| week14/self_eval.json | 최종 자가 평가 및 배포 검사 |
-
-## 14. 제출 이후 심화 연구 · v30
-
-기존 14주차 제출 모델은 **v9_ppo_15360**이며 위 제출 기록과 `week14/` 파일을 그대로 보존했다. 후속 연구에서는 영상 한 장을 입력으로 복구 조향과 미세 조향을 결합했다. 동일 조건으로 다시 평가한 결과, L1~L4 평균은 86.01점에서 **91.28점**으로, L5는 71.41점에서 **87.51점**으로 올랐다. 후속 연구의 평균은 반올림 전 원자료로 계산했다.
-
-기존 v9는 교수님이 제공한 사전 학습 가중치를 6주차에 미세조정한 뒤 7주차와 14주차 DAgger, PPO를 거쳐 만든 모델이다. 후속 연구에서는 v9를 성능 비교에 사용했다.
-
-v30의 두 CNN은 무작위 초기화로 학습한 v28 가중치에서 출발했다. 교수님 가중치와 v9 가중치를 사용하지 않았고, v9의 예측값을 이용한 지식 증류나 의사 라벨 학습도 하지 않았다. 조향 정답은 합성한 주행 상태에 제어식을 적용해 계산했다. OpenAI Codex를 활용해 실험 설계, 코드 작성, GPU 학습 실행, ONNX 변환, 평가와 검증을 자동화했다.
-
-[심화 연구 및 재현 방법](advanced_experiments/) · [최종 보고서](advanced_experiments/final_report.md) · [v1~v30 연구 기록](advanced_experiments/research_log.md) · [v30 ONNX](advanced_experiments/best_model.onnx)
+- [실험 이력](week14/experiments.csv)은 탐색·진단·별도 검증·확정을 구분한다. 과거 실험의 로컬 경로는 실행 당시 기록이다. 빈칸은 미기록 또는 해당 없음이며 v25·v26은 완료 자료가 없어 점수를 넣지 않았다. 최종 선정 행은 확정 결과를 재사용한다.
+- [연구 기록](advanced_experiments/research_log.md)과 [시드별 결과](advanced_experiments/evaluation_results.csv)에 실패 사례와 선정 근거가 있다. 그래프에는 확정 평가만 사용했다. 이전 실험은 보관된 정밀도에 따라 소수 첫째 자리 점수로 집계했고, v9는 재평가 원자료를 사용했다.
+- **가중치 출처** — 이전 v9는 교수님 제공 가중치를 미세조정한 6주차 정책에서 7주차와 14주차 DAgger 및 PPO로 이어졌다. v30의 두 분기는 무작위 초기화로 학습한 v28에서 출발했다. 교수님 가중치, v9 가중치, v9 예측값을 이용한 지식 증류나 의사 라벨을 사용하지 않았다.
+- **AI 활용** — OpenAI Codex를 활용해 실험 설계, 코드 작성, GPU 학습 실행, ONNX 변환 및 결과 검증을 자동화했다.

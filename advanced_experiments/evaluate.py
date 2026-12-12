@@ -3,6 +3,8 @@ import argparse
 import csv
 import hashlib
 import math
+import subprocess
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from statistics import mean
@@ -11,6 +13,8 @@ import tinytrack as tt
 
 ROOT = Path(__file__).resolve().parent
 BASELINE = "v9_ppo_15360"
+V9_COMMIT = "a9a64a608be323057035d12ed4b9a3310db0739e"
+SUBMISSION = ROOT.parent / "week14/my_policy_best.onnx"
 LEVELS = ("L1", "L2", "L3", "L4", "L5")
 METRICS = ("score", "completion", "offtrack_rate", "mean_abs_d")
 HASHES = {
@@ -47,13 +51,34 @@ def compare(actual, expected, metrics, label):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, default=ROOT.parent / "week14/my_policy_best.onnx")
+    parser.add_argument("--baseline", type=Path, help="Override v9 from Git history with a local v9 ONNX")
     parser.add_argument("--workers", type=int, default=4, choices=range(1, 17))
     parser.add_argument("--v30-only", action="store_true")
     args = parser.parse_args()
-    paths = {"v30": ROOT / "best_model.onnx"}
-    if not args.v30_only:
+    if args.v30_only and args.baseline:
+        parser.error("--v30-only cannot be combined with --baseline")
+    paths = {"v30": SUBMISSION}
+    if SUBMISSION.read_bytes() != (ROOT / "best_model.onnx").read_bytes():
+        raise ValueError("The Week 14 and research copies of v30 differ")
+    if args.v30_only:
+        return evaluate(paths, args.workers)
+    if args.baseline:
         paths[BASELINE] = args.baseline.resolve()
+        return evaluate(paths, args.workers)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "v9.onnx"
+        try:
+            blob = subprocess.check_output(
+                ["git", "show", f"{V9_COMMIT}:week14/my_policy_best.onnx"], cwd=ROOT.parent
+            )
+        except (FileNotFoundError, subprocess.CalledProcessError):
+            parser.error("Missing v9 history. Use a full clone, --baseline PATH or --v30-only.")
+        path.write_bytes(blob)
+        paths[BASELINE] = path
+        evaluate(paths, args.workers)
+
+
+def evaluate(paths, workers):
     if tt.__version__ != "0.3.1":
         raise ValueError("Expected TinyTrack 0.3.1")
     for name, path in {**paths, "tinytrack": Path(tt.__file__)}.items():
@@ -66,7 +91,7 @@ def main():
         raise ValueError("Incomplete reference tables")
     results = {}
     largest = 0.0
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers) as pool:
         for key, result in pool.map(run_case, cases):
             largest = max(largest, compare(result, expected[key], METRICS, key))
             if len(result["per_track"]) != 5:

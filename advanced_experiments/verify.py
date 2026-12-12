@@ -1,5 +1,6 @@
 """Validate the published v30 pair on CPU without TinyTrack or training."""
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -61,8 +62,15 @@ def main():
     print("v30 parameters", sum(t.numel() for t in model.parameters()))
     x = np.random.default_rng(300031).random((64, 3, 66, 200), dtype=np.float32)
     x[0], x[1] = 0.0, 1.0
-    paths = {"v30": ROOT / "best_model.onnx"}
+    submitted = ROOT.parent / "week14/my_policy_best.onnx"
+    if submitted.read_bytes() != (ROOT / "best_model.onnx").read_bytes():
+        raise ValueError("The Week 14 and research copies of v30 differ")
+    paths = {"v30": submitted}
     if args.baseline:
+        if hashlib.sha256(args.baseline.read_bytes()).hexdigest() != (
+            "f81eb8f376ea557eeeb522bbcd1df46a768ed53da9f58bc83d8ed156f2097dc4"
+        ):
+            parser.error("--baseline must point to the original v9 ONNX from commit a9a64a6")
         paths["v9"] = args.baseline
     for name, path in paths.items():
         sess = session(path)

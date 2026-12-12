@@ -1,4 +1,6 @@
-# TinyTrack 심화 연구 · v30
+# TinyTrack 심화 연구 · 최종 모델 v30
+
+[현재 제출 모델](../week14/my_policy_best.onnx)은 이 폴더의 `best_model.onnx`와 바이트 단위로 동일하다. [제출 노트북](../week14/improve.ipynb)에서 두 파일과 평가 결과를 대조할 수 있다.
 
 **한 장의 영상만으로 큰 외란에서 복귀하고 중심선 근처의 조향 흔들림을 줄일 수 있을까?** v30은 두 CNN이 서로 다른 범위의 주행 오차를 추정하고, 추정한 오차 크기에 따라 두 조향 출력을 섞는다. TinyTrack 확정 평가에서 기존 제출 모델 v9보다 L1~L4 평균이 **5.28점**, L5가 **16.10점** 올랐다.
 
@@ -15,7 +17,7 @@
 
 ![확정 평가에서 L1~L4 평균은 86.01에서 91.28로, L5는 71.41에서 87.51로 향상됐다.](improvement_curve.png)
 
-평균과 차이는 반올림 전 원자료로 계산했다. 정규 레벨의 단순 평균은 연구용 비교 지표다. 기존 제출 README의 한 자리 반올림 점수로 구한 평균과 약간 다르다.
+평균과 차이는 반올림 전 원자료로 계산했다. 정규 레벨의 단순 평균은 연구용 비교 지표다. 이전 v9 제출 당시 README의 한 자리 반올림 점수로 구한 평균과 약간 다르다.
 
 - **복구와 이탈** — v30은 L1~L4에서 이탈하지 않았다. L5의 이탈률은 33.33%에서 3.33%로 감소했다. 시드 2의 C 트랙에서 한 바퀴를 완주한 뒤 한 번 이탈했다.
 - **일반화** — 학습에 쓰지 않은 두 트랙과 두 시드·스타일 조합에서 L1~L4 평균이 81.82에서 91.69로 올랐다. 여러 후보를 같은 조건으로 검토했으므로 독립적인 최종 시험으로 해석하기 어렵다.
@@ -61,10 +63,10 @@ OpenAI Codex를 활용해 가설과 실험 코드를 작성하고 GPU 학습, ON
 ```bash
 python -m pip install -r advanced_experiments/requirements.txt
 (cd advanced_experiments && sha256sum -c SHA256SUMS)
-python advanced_experiments/verify.py --baseline week14/my_policy_best.onnx
+python advanced_experiments/verify.py
 ```
 
-[verify.py](verify.py)는 저장된 v30 가중치와 ONNX 출력을 배치 1·8에서 비교하고 두 ONNX의 지연시간을 측정한다. 기존 제출본이 없으면 `--baseline`을 생략해 v30만 검사할 수 있다.
+[verify.py](verify.py)는 현재 제출 모델과 연구용 복사본의 바이트 일치 여부를 확인하고 PyTorch와 ONNX 출력을 배치 1·8에서 비교한다. v9 지연시간도 측정하려면 `--baseline`에 이전 v9 ONNX 경로를 지정한다.
 
 ### 확정 평가
 
@@ -74,7 +76,7 @@ python advanced_experiments/verify.py --baseline week14/my_policy_best.onnx
 PYTHONPATH=/path/to/tinytrack_directory python advanced_experiments/evaluate.py --workers 4
 ```
 
-[evaluate.py](evaluate.py)는 파일 해시를 확인한 뒤 원본 `tt.evaluate`와 `tt.level_eval_kwargs`를 호출한다. A·B·C와 랜덤 트랙 101·202, 스타일 7, 시드 0·1·2, 각 2개 에피소드, 최대 1,500스텝을 사용한다. 원본이 시드에 에피소드 번호를 더하므로 인접 시드의 일부 주행은 겹친다. 기존 CSV와 차이를 대조하며 파일을 덮어쓰지 않는다. v30만 확인하려면 `--v30-only`를 추가한다.
+[evaluate.py](evaluate.py)는 현재 v30을 `week14/my_policy_best.onnx`에서 읽고, 이전 v9를 Git 커밋 `a9a64a6`에서 임시 폴더로 꺼낸다. 전체 Git 이력이 없으면 `--baseline`으로 기존 v9 파일을 지정할 수 있다. 파일 해시를 확인한 뒤 원본 `tt.evaluate`와 `tt.level_eval_kwargs`를 호출한다. A·B·C와 랜덤 트랙 101·202, 스타일 7, 시드 0·1·2, 각 2개 에피소드, 최대 1,500스텝을 사용한다. 원본이 시드에 에피소드 번호를 더하므로 인접 시드의 일부 주행은 겹친다. 기존 CSV와 차이를 대조하며 파일을 덮어쓰지 않는다. v30만 확인하려면 `--v30-only`를 추가한다.
 
 ### 학습 절차 재현용 코드
 

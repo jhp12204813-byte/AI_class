@@ -1,23 +1,86 @@
 {
- "version": "v9_ppo_15360",
- "policy": "week14/my_policy_best.onnx",
- "check": {
-  "input_name": true,
-  "input_shape": true,
-  "output_name": true,
-  "batch_ok": true,
-  "finite": true,
-  "range_ok": true,
-  "size_kb": 989.0,
-  "latency_p99_ms": 0.558,
-  "latency_ok": true,
-  "PASS": true
- },
- "levels": {
-  "L1": 89.4,
-  "L2": 83.7,
-  "L3": 86.1,
-  "L4": 84.8,
-  "L5": 71.4
- }
+  "version": "v30",
+  "policy": "week14/my_policy_best.onnx",
+  "sha256": "81f19972f7ef17a1eaf150e4516770e45a406c876940b3b470eb91cca36bc09e",
+  "check": {
+    "input_name": true,
+    "input_shape": true,
+    "output_name": true,
+    "output_shape": true,
+    "batch_ok": true,
+    "finite": true,
+    "range_ok": true,
+    "size_kb": 2196.1015625,
+    "latency_p99_ms": 1.9688868103548836,
+    "latency_ok": true,
+    "torch_onnx_ok": true,
+    "PASS": true
+  },
+  "levels": {
+    "L1": 92.76455419873803,
+    "L2": 88.31630057274928,
+    "L3": 92.64455834302622,
+    "L4": 91.40156000411486,
+    "L5": 87.5115235575771
+  },
+  "mean_L1_L4": 91.28174327965709,
+  "mean_L1_L5": 90.5276993352411,
+  "protocol": {
+    "tinytrack": "0.3.1",
+    "tracks": [
+      "A",
+      "B",
+      "C"
+    ],
+    "hidden_seeds": [
+      101,
+      202
+    ],
+    "style_seed": 7,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "episodes": 2,
+    "max_steps": 1500
+  },
+  "parameters": 559110,
+  "size_bytes": 2248808,
+  "opset": 17,
+  "deployment": {
+    "device": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+    "providers": [
+      "CPUExecutionProvider"
+    ],
+    "threads": 1,
+    "image": [
+      "batch",
+      3,
+      66,
+      200
+    ],
+    "steer": [
+      "batch",
+      1
+    ],
+    "normalization": "tt.preprocess RGB float32 /255",
+    "warmup": 20,
+    "timed_runs": 300,
+    "1": {
+      "max_abs_error": 2.205371856689453e-06,
+      "min": -1.0,
+      "max": 1.0,
+      "p99_ms": 2.4672115093562725,
+      "p50_ms": 1.2589244870468974
+    },
+    "8": {
+      "max_abs_error": 2.205371856689453e-06,
+      "min": -1.0,
+      "max": 1.0,
+      "p99_ms": 13.440197356394485,
+      "p50_ms": 9.892286965623498
+    },
+    "preprocess_included_p99_ms": 1.9688868103548836
+  }
 }
